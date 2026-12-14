@@ -84,6 +84,12 @@ var defaultValueMap = map[string]string{
 	"publicIpv6Override":          "",
 	"trustedProxyCIDRs":           DefaultTrustedProxyCIDRs,
 	"realityScanCandidates":       DefaultRealityScanCandidatesCSV,
+	"singlePortEnable":            "false",
+	"singlePort":                  "443",
+	"singlePortDomain":            "",
+	"singlePortCertFile":          "",
+	"singlePortKeyFile":           "",
+	"singlePortBindLocal":         "true",
 	"realityWatch":                "{}",
 	"ipLimitAllowlist":            "",
 	"pageSize":                    "25",
@@ -1056,6 +1062,12 @@ func (s *SettingService) GetSubEnable() (bool, error) {
 	return s.getBool("subEnable")
 }
 
+// GetSinglePortEnable reports whether the panel, subscription server and
+// proxy share one TLS port.
+func (s *SettingService) GetSinglePortEnable() (bool, error) {
+	return s.getBool("singlePortEnable")
+}
+
 func (s *SettingService) GetHappLinkEnable() (bool, error) {
 	return s.getBool("happLinkEnable")
 }
@@ -1998,6 +2010,14 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 		return err
 	}
 	InvalidateSettingsCache()
+
+	needXrayRestart, err := s.ApplySinglePortMode()
+	if err != nil {
+		return err
+	}
+	if needXrayRestart {
+		(&XrayService{}).SetToNeedRestart()
+	}
 	return nil
 }
 

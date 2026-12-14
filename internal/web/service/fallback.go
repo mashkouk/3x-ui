@@ -65,6 +65,9 @@ func (s *FallbackService) SetByMaster(masterId int, items []FallbackInput) error
 			if err := tx.First(&master, masterId).Error; err != nil {
 				return err
 			}
+			if master.Remark == singlePortRemark {
+				return fmt.Errorf("inbound #%d is the managed single-port inbound; single-port mode controls its fallback", masterId)
+			}
 			if !inboundCanHostFallbacks(&master) {
 				return fmt.Errorf("inbound %d cannot host fallbacks: use TCP with TLS/REALITY and disable VLESS decryption first", masterId)
 			}

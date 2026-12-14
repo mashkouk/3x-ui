@@ -11,6 +11,7 @@ import {
   ClusterOutlined,
   CodeOutlined,
   DatabaseOutlined,
+  DeploymentUnitOutlined,
   DesktopOutlined,
   DiscordOutlined,
   GithubOutlined,
@@ -268,6 +269,11 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
         label: t('pages.settings.subBalancers.menu'),
       });
     }
+    children.push({
+      key: '/settings#single-port',
+      icon: <DeploymentUnitOutlined aria-hidden />,
+      label: t('pages.settings.singlePort'),
+    });
     return children;
   }, [t, showSubFormats, showSubBalancers]);
 

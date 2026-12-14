@@ -609,6 +609,14 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 		return tls.X509KeyPair(ck.CertPEM, ck.KeyPEM)
 	})
 
+	// Reconcile single-port mode on startup so an interrupted or failed
+	// settings update does not leave the managed inbound out of sync.
+	if needRestart, applyErr := s.settingService.ApplySinglePortMode(); applyErr != nil {
+		logger.Warning("single port: unable to apply saved configuration:", applyErr)
+	} else if needRestart {
+		s.xrayService.SetToNeedRestart()
+	}
+
 	engine, err := s.initRouter()
 	if err != nil {
 		return err
@@ -676,7 +684,7 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 	s.listener = listener
 
 	s.httpServer = &http.Server{
-		Handler:           engine,
+		Handler:           service.NewSinglePortHandler(engine),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

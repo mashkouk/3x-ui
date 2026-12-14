@@ -37,12 +37,21 @@ type AllSetting struct {
 	WebBasePath   string `json:"webBasePath" form:"webBasePath"`
 	SessionMaxAge int    `json:"sessionMaxAge" form:"sessionMaxAge" validate:"gte=1,lte=525600"`
 	// 0 stops refreshing the detected public IP after the first success.
-	PublicIpRefreshMinutes  int    `json:"publicIpRefreshMinutes" form:"publicIpRefreshMinutes" validate:"gte=0,lte=10080"`
-	PublicIpv6Detect        bool   `json:"publicIpv6Detect" form:"publicIpv6Detect"`
-	PublicIpv4Override      string `json:"publicIpv4Override" form:"publicIpv4Override"`
-	PublicIpv6Override      string `json:"publicIpv6Override" form:"publicIpv6Override"`
-	TrustedProxyCIDRs       string `json:"trustedProxyCIDRs" form:"trustedProxyCIDRs"`
-	RealityScanCandidates   string `json:"realityScanCandidates" form:"realityScanCandidates"`
+	PublicIpRefreshMinutes int    `json:"publicIpRefreshMinutes" form:"publicIpRefreshMinutes" validate:"gte=0,lte=10080"`
+	PublicIpv6Detect       bool   `json:"publicIpv6Detect" form:"publicIpv6Detect"`
+	PublicIpv4Override     string `json:"publicIpv4Override" form:"publicIpv4Override"`
+	PublicIpv6Override     string `json:"publicIpv6Override" form:"publicIpv6Override"`
+	TrustedProxyCIDRs      string `json:"trustedProxyCIDRs" form:"trustedProxyCIDRs"`
+	RealityScanCandidates  string `json:"realityScanCandidates" form:"realityScanCandidates"`
+
+	// Single-port mode settings
+	SinglePortEnable    bool   `json:"singlePortEnable" form:"singlePortEnable"`       // Serve panel, subscription and proxy on one TLS port
+	SinglePort          int    `json:"singlePort" form:"singlePort"`                   // Public single port (usually 443)
+	SinglePortDomain    string `json:"singlePortDomain" form:"singlePortDomain"`       // Domain/SNI used by the single-port TLS inbound
+	SinglePortCertFile  string `json:"singlePortCertFile" form:"singlePortCertFile"`   // TLS certificate file for the single-port inbound
+	SinglePortKeyFile   string `json:"singlePortKeyFile" form:"singlePortKeyFile"`     // TLS key file for the single-port inbound
+	SinglePortBindLocal bool   `json:"singlePortBindLocal" form:"singlePortBindLocal"` // Bind panel and subscription listeners to loopback
+
 	IpLimitAllowlist        string `json:"ipLimitAllowlist" form:"ipLimitAllowlist"`
 	PanelOutbound           string `json:"panelOutbound" form:"panelOutbound"`
 	NetworkTrafficMode      string `json:"networkTrafficMode" form:"networkTrafficMode" validate:"omitempty,oneof=legacy auto manual" example:"legacy"`
@@ -463,6 +472,26 @@ func (s *AllSetting) CheckValid() error {
 	if s.SmtpFrom != "" {
 		if _, err := mail.ParseAddress(s.SmtpFrom); err != nil {
 			return common.NewError("SMTP from address is not valid:", s.SmtpFrom)
+		}
+	}
+
+	if s.SinglePortEnable {
+		if s.SinglePort <= 0 || s.SinglePort > math.MaxUint16 {
+			return common.NewError("single port is not a valid port:", s.SinglePort)
+		}
+		if s.SinglePort == s.WebPort {
+			return common.NewError("single port could not be the same as the panel port:", s.SinglePort)
+		}
+		if s.SubEnable && s.SinglePort == s.SubPort {
+			return common.NewError("single port could not be the same as the subscription port:", s.SinglePort)
+		}
+		if (s.SinglePortCertFile == "") != (s.SinglePortKeyFile == "") {
+			return common.NewError("single port certificate and key files must be set together")
+		}
+		if s.SinglePortCertFile != "" {
+			if _, err := tls.LoadX509KeyPair(s.SinglePortCertFile, s.SinglePortKeyFile); err != nil {
+				return common.NewErrorf("single port cert file <%v> or key file <%v> invalid: %v", s.SinglePortCertFile, s.SinglePortKeyFile, err)
+			}
 		}
 	}
 
